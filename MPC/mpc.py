@@ -56,7 +56,7 @@ def mpc_compare(a_shares, b_shares, p: int = P) -> int:
         return 1   # a > b
     else:
         return -1  # a <= b  (keep earlier bidder in a tie)
-1   
+
 
 
 def mpc_argmax(bidders_shares, p: int = P):
