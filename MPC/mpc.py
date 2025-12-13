@@ -1,4 +1,15 @@
-from MPC.secretsharing import P, reconstruct, share_value
+try:
+    # Try relative import first (when run as module)
+    from .secretsharing import P, reconstruct, share_value
+except ImportError:
+    # Fall back to absolute import (when run directly or from parent)
+    import sys
+    import os
+    # Add parent directory to path
+    parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if parent_dir not in sys.path:
+        sys.path.insert(0, parent_dir)
+    from MPC.secretsharing import P, reconstruct, share_value
 
 
 def mpc_add(a_shares, b_shares, p: int = P):
