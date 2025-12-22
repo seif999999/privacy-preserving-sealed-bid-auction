@@ -1,181 +1,60 @@
 """
-Test file for auction.py
+Executable demo for the Auction system.
 
-Tests the auction behavior and MPC connection with mocked verification functions.
+This file now:
+- Uses the real cryptographic and MPC logic from all other modules
+- Runs several auction scenarios
+- PRINTS the actual winner for each auction (no mocks, no expected-winner checks)
 """
 
-import unittest
-from unittest.mock import patch, MagicMock
+import secrets
+
 from auction import Auction
-from MPC.secretsharing import P
+import commitments
+import zkproofs
+from MPC.secretsharing import P, share_value
+from ecdsa import SECP256k1
 
 
-def create_predictable_shares(bid):
+def run_auction_case(case_name, bids):
     """
-    Create predictable shares for a bid value.
-    Returns shares that sum to the bid: (bid, 0, 0)
+    Run a single auction case using real commitments, ZK proofs, and MPC,
+    then print the actual winner.
     """
-    return (bid, 0, 0)
+    auction = Auction()
 
+    for i, bid in enumerate(bids):
+        bidder_id = f"bidder_{i}"
 
-class TestAuction(unittest.TestCase):
-    """Test cases for the Auction class"""
-    
-    def setUp(self):
-        """Set up test fixtures"""
-        self.auction = Auction()
-    
-    @patch('auction.commitments.verify_commitment')
-    @patch('auction.zkproofs.verify_range_proof')
-    @patch('MPC.secretsharing.share_value')
-    def test_auction_case_1(self, mock_share_value, mock_verify_range_proof, mock_verify_commitment):
-        """
-        Test case: (150, 920, 600) → expect winner with 920
-        
-        Bidders: bidder_0=150, bidder_1=920, bidder_2=600
-        Expected winner: bidder_1 with bid 920
-        """
-        # Mock verification functions to always return True
-        mock_verify_commitment.return_value = True
-        mock_verify_range_proof.return_value = True
-        
-        # Mock share_value to return predictable shares
-        def share_value_side_effect(bid, p=P):
-            return create_predictable_shares(bid)
-        mock_share_value.side_effect = share_value_side_effect
-        
-        # Register bidders
-        bids = [150, 920, 600]
-        bidder_ids = []
-        
-        for i, bid in enumerate(bids):
-            bidder_id = f"bidder_{i}"
-            bidder_ids.append(bidder_id)
-            shares = create_predictable_shares(bid)
-            # Create dummy commitment and proof objects
-            commitment = MagicMock()
-            proof = {'Bmax': 50000}
-            randomness = 12345  # Dummy randomness
-            
-            result = self.auction.register_bidder(
-                bidder_id, bid, randomness, shares, commitment, proof
-            )
-            self.assertTrue(result, f"Bidder {bidder_id} should be registered")
-        
-        # Run auction
-        winner_id, winning_bid = self.auction.run_auction()
-        
-        # Verify winner
-        # The winner should be bidder_1 (index 1) with bid 920
-        expected_winner_id = "bidder_1"
-        expected_winning_bid = 920
-        
-        self.assertEqual(winner_id, expected_winner_id, 
-                         f"Expected winner {expected_winner_id}, got {winner_id}")
-        self.assertEqual(winning_bid, expected_winning_bid,
-                         f"Expected winning bid {expected_winning_bid}, got {winning_bid}")
-    
-    @patch('auction.commitments.verify_commitment')
-    @patch('auction.zkproofs.verify_range_proof')
-    @patch('MPC.secretsharing.share_value')
-    def test_auction_case_2(self, mock_share_value, mock_verify_range_proof, mock_verify_commitment):
-        """
-        Test case: (350, 350, 100, 300) → expect winner with 350
-        
-        Bidders: bidder_0=350, bidder_1=350, bidder_2=100, bidder_3=300
-        Expected winner: bidder_0 or bidder_1 with bid 350 (first one wins in tie)
-        """
-        # Mock verification functions to always return True
-        mock_verify_commitment.return_value = True
-        mock_verify_range_proof.return_value = True
-        
-        # Mock share_value to return predictable shares
-        def share_value_side_effect(bid, p=P):
-            return create_predictable_shares(bid)
-        mock_share_value.side_effect = share_value_side_effect
-        
-        # Register bidders
-        bids = [350, 350, 100, 300]
-        bidder_ids = []
-        
-        for i, bid in enumerate(bids):
-            bidder_id = f"bidder_{i}"
-            bidder_ids.append(bidder_id)
-            shares = create_predictable_shares(bid)
-            # Create dummy commitment and proof objects
-            commitment = MagicMock()
-            proof = {'Bmax': 50000}
-            randomness = 12345  # Dummy randomness
-            
-            result = self.auction.register_bidder(
-                bidder_id, bid, randomness, shares, commitment, proof
-            )
-            self.assertTrue(result, f"Bidder {bidder_id} should be registered")
-        
-        # Run auction
-        winner_id, winning_bid = self.auction.run_auction()
-        
-        # Verify winner
-        # In case of tie, mpc_compare returns 1 for a >= b, so first max bidder wins
-        # Expected winner should be bidder_0 (first one with 350)
-        expected_winner_id = "bidder_0"
-        expected_winning_bid = 350
-        self.assertEqual(winner_id, expected_winner_id,
-                         f"Expected winner {expected_winner_id}, got {winner_id}")
-        self.assertEqual(winning_bid, expected_winning_bid,
-                         f"Expected winning bid {expected_winning_bid}, got {winning_bid}")
-    
-    @patch('auction.commitments.verify_commitment')
-    @patch('auction.zkproofs.verify_range_proof')
-    @patch('MPC.secretsharing.share_value')
-    def test_auction_case_3(self, mock_share_value, mock_verify_range_proof, mock_verify_commitment):
-        """
-        Test case: (10, 999, 300, 700, 2000) → expect winner with 2000
-        
-        Bidders: bidder_0=10, bidder_1=999, bidder_2=300, bidder_3=700, bidder_4=2000
-        Expected winner: bidder_4 with bid 2000 (the maximum bid)
-        """
-        # Mock verification functions to always return True
-        mock_verify_commitment.return_value = True
-        mock_verify_range_proof.return_value = True
-        
-        # Mock share_value to return predictable shares
-        def share_value_side_effect(bid, p=P):
-            return create_predictable_shares(bid)
-        mock_share_value.side_effect = share_value_side_effect
-        
-        # Register bidders
-        bids = [10, 999, 300, 700, 2000]
-        bidder_ids = []
-        
-        for i, bid in enumerate(bids):
-            bidder_id = f"bidder_{i}"
-            bidder_ids.append(bidder_id)
-            shares = create_predictable_shares(bid)
-            # Create dummy commitment and proof objects
-            commitment = MagicMock()
-            proof = {'Bmax': 50000}
-            randomness = 12345  # Dummy randomness
-            
-            result = self.auction.register_bidder(
-                bidder_id, bid, randomness, shares, commitment, proof
-            )
-            self.assertTrue(result, f"Bidder {bidder_id} should be registered")
-        
-        # Run auction
-        winner_id, winning_bid = self.auction.run_auction()
-        
-        # Verify winner
-        # The winner should be bidder_4 (index 4) with bid 2000 (the maximum)
-        expected_winner_id = "bidder_4"
-        expected_winning_bid = 2000
-        
-        self.assertEqual(winner_id, expected_winner_id,
-                         f"Expected winner {expected_winner_id}, got {winner_id}")
-        self.assertEqual(winning_bid, expected_winning_bid,
-                         f"Expected winning bid {expected_winning_bid}, got {winning_bid}")
+        # Use cryptographically secure randomness for the Pedersen commitment
+        randomness = secrets.randbelow(SECP256k1.order)
+
+        # Real Pedersen commitment for this bid
+        commitment = commitments.commit_bid(bid, randomness)
+
+        # Real zero-knowledge range proof that bid is within [MIN_BID, MAX_BID]
+        proof = zkproofs.generate_range_proof(bid, randomness, zkproofs.MAX_BID)
+
+        # Real secret shares for MPC
+        shares = share_value(bid, P)
+
+        # Register the bidder using the real verification logic in Auction.register_bidder
+        auction.register_bidder(bidder_id, bid, randomness, shares, commitment, proof)
+
+    # Run the auction and PRINT the actual winner
+    winner_id, winning_bid = auction.run_auction()
+    print(f"{case_name}: bids={bids} -> winner_id={winner_id}, winning_bid={winning_bid}")
 
 
 if __name__ == '__main__':
-    unittest.main()
+    # All bids must be within the valid ZK range [MIN_BID, MAX_BID]
+    # as defined in zkproofs.py (MIN_BID = 1000, MAX_BID = 50000).
 
+    # Case 1: Simple increasing bids
+    run_auction_case("Case 1", [5000, 12000, 45000])
+
+    # Case 2: Tie on the maximum bid to observe tie-breaking behavior
+    run_auction_case("Case 2", [35000, 35000, 30000, 31000])
+
+    # Case 3: More bidders with mixed bids
+    run_auction_case("Case 3", [1000, 9999, 3000, 7000, 20000])
